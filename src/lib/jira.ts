@@ -685,6 +685,12 @@ export async function validateFavorites(
       return { success: false, error: `Jira request failed: ${res.statusText}` };
     }
     const data = await res.json();
+    // A 200 with zero issues means the search ran anonymously (stale PAT) and
+    // Jira showed it nothing. Treating every favorite as deleted would wipe
+    // real favorites, so bail out as unverifiable instead.
+    if ((data.issues || []).length === 0 && keys.length > 0) {
+      return { success: false, error: 'Could not verify favorites against Jira. Check the Jira token in Settings.' };
+    }
     const foundKeys = new Set<string>();
     const ineligible: { key: string; reason: string }[] = [];
     for (const issue of (data.issues || [])) {
