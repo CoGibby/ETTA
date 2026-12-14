@@ -31,6 +31,16 @@ describe('includeCalendarEvent (ETTA-126 status-based intake)', () => {
     const placeholder = { subject: 'Busy', showAs: 'busy', attendees: [{ email: 'a@b.c' }], responseStatus: { response: 'accepted' } };
     assert.equal(includeCalendarEvent(placeholder, false), false);
   });
+
+  it('includes tentatively accepted recurring meetings without the tentative flag', () => {
+    const meeting = {
+      subject: 'Class Planner Student Sync',
+      showAs: 'tentative',
+      attendees: [{ email: 'a@ucsd.edu' }],
+      responseStatus: { response: 'tentativelyAccepted' },
+    };
+    assert.equal(includeCalendarEvent(meeting, false), true);
+  });
 });
 
 describe('eventDurationMinutes (all-day midnight-boundary guard)', () => {

@@ -209,6 +209,23 @@ export function insertSourceIfNew(type: string, subject: string, body: string, d
       `).run(subject, body, date, durationMinutes ?? null, conversationId ?? null, existingByExternalId.id);
       return { inserted: false, updated: true, id: existingByExternalId.id };
     }
+
+    // Recurring occurrences share one Graph iCalUId; rows written before the
+    // per-occurrence id format carry the bare series id. Adopt the legacy row
+    // for the same occurrence so its entry link survives the id change.
+    const pipeIndex = externalId.indexOf('|');
+    if (pipeIndex > 0) {
+      const legacyId = externalId.slice(0, pipeIndex);
+      const legacyRow = db.prepare('SELECT id FROM sources WHERE type = ? AND subject = ? AND date = ? AND external_id = ?').get(type, subject, date, legacyId) as { id: number } | undefined;
+      if (legacyRow) {
+        db.prepare(`
+          UPDATE sources
+          SET subject = ?, body = ?, date = ?, duration_minutes = ?, external_id = ?, conversation_id = COALESCE(?, conversation_id), imported_at = datetime('now'), status = 'active'
+          WHERE id = ?
+        `).run(subject, body, date, durationMinutes ?? null, externalId, conversationId ?? null, legacyRow.id);
+        return { inserted: false, updated: true, id: legacyRow.id };
+      }
+    }
   }
 
   // Fall back to old behavior: try insert, handle duplicate by (type, subject, date)

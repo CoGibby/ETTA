@@ -3,6 +3,17 @@
 // instead; the review page is where the user adjusts actual time.
 export const ALL_DAY_DEFAULT_MINUTES = 480;
 
+// Graph gives every occurrence of a recurring series the same iCalUId, so the
+// external_id must include the occurrence date or the unique index collapses
+// the whole series into whichever occurrence was synced last.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function meetingExternalId(event: any, dateOnly: string): string {
+  const base = String(event.iCalUId || event.seriesMasterId || '').trim();
+  if (!base) return '';
+  if (event.seriesMasterId) return `${base}|${dateOnly}`;
+  return base;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function eventDurationMinutes(event: any, startRaw: string, endRaw: string): number {
   if (event.isAllDay) return ALL_DAY_DEFAULT_MINUTES;
@@ -65,10 +76,12 @@ export function includeCalendarEvent(event: any, includeTentative: boolean): boo
   // An invitation without a response is not a decline: sync it so the user
   // still sees (and can correct) meetings they have not accepted yet.
   if (response === 'notResponded' || response === '') return true;
-  if (includeTentative) {
-    // Graph never emits a bare "tentative" response: it uses
-    // "tentativelyAccepted".
-    if (response === 'tentative' || response === 'tentativelyAccepted') return true;
-  }
+  // Tentatively accepted is an explicit answer, and Outlook resets recurring
+  // meeting responses to tentative after series updates; the review page is
+  // where the user drops what they did not work.
+  if (response === 'tentativelyAccepted') return true;
+  // Graph never emits a bare "tentative" response; the setting covers it if a
+  // future Graph version does.
+  if (includeTentative && response === 'tentative') return true;
   return false;
 }

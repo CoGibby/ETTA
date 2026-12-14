@@ -27,7 +27,7 @@
     "pretest": "node scripts/clean-test-db.mjs",
     "test": "concurrently --success first --kill-others \"npm:test:web\" \"npm:test:api\"",
     "test:web": "cross-env DB_PATH=./data/test-smoke.db next dev --hostname 127.0.0.1 --port 3100",
-    "test:api": "wait-on tcp:127.0.0.1:3100 && cross-env TEST_BASE_URL=http://127.0.0.1:3100 node --test tests/smoke.test.mjs tests/push-groups.test.mjs tests/calendar-filter.test.mjs tests/backup-guard.test.mjs tests/favorite-validation.test.mjs"
+    "test:api": "wait-on tcp:127.0.0.1:3100 && cross-env TEST_BASE_URL=http://127.0.0.1:3100 node --test tests/smoke.test.mjs tests/push-groups.test.mjs tests/calendar-filter.test.mjs tests/meeting-external-id.test.mjs tests/backup-guard.test.mjs tests/favorite-validation.test.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

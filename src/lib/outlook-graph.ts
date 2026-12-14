@@ -2,7 +2,7 @@ import fs from 'fs';
 import { getDataFilePath } from './app-paths';
 import crypto from 'crypto';
 import { getSetting } from '@/lib/db';
-import { eventDurationMinutes, includeCalendarEvent } from './calendar-filter';
+import { eventDurationMinutes, includeCalendarEvent, meetingExternalId } from './calendar-filter';
 
 // ---------- Config ----------
 
@@ -562,7 +562,7 @@ export async function fetchCalendarEvents(
       bodyContent = htmlToPlainText(bodyContent);
     }
 
-    const externalId = event.iCalUId || event.seriesMasterId || '';
+    const externalId = meetingExternalId(event, dateOnly);
 
     items.push({
       type: 'meeting',
