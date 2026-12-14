@@ -1,6 +1,7 @@
 import fs from 'fs';
 import Database from 'better-sqlite3';
 import { resolveDataPath } from './app-paths';
+import { shouldRefreshBackup } from './backup-guard';
 import type { CalendarJiraMapping } from './tempo-match';
 
 const dbPath = resolveDataPath(process.env.DB_PATH, 'keywords.db');
@@ -12,9 +13,14 @@ const dbPath = resolveDataPath(process.env.DB_PATH, 'keywords.db');
 try {
   if (fs.existsSync(dbPath)) {
     const backupPath = `${dbPath}.backup`;
-    const shouldRefresh =
-      !fs.existsSync(backupPath) || fs.statSync(dbPath).size >= fs.statSync(backupPath).size;
-    if (shouldRefresh) fs.copyFileSync(dbPath, backupPath);
+    if (shouldRefreshBackup({
+      liveExists: true,
+      liveSize: fs.statSync(dbPath).size,
+      backupExists: fs.existsSync(backupPath),
+      backupSize: fs.existsSync(backupPath) ? fs.statSync(backupPath).size : undefined,
+    })) {
+      fs.copyFileSync(dbPath, backupPath);
+    }
   }
 } catch {
   // Backup is best-effort; never block startup on it.
