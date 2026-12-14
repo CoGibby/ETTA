@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { logRouteError } from '@/lib/route-error';
 import {
   getSourcesForGeneration,
   createEntry,
@@ -202,7 +203,7 @@ export async function POST(request: Request) {
       errors: errors.length > 0 ? errors : undefined
     });
   } catch (error) {
-    console.error('Error generating entries:', error);
+    logRouteError('entries.generate', error);
     return NextResponse.json(
       { success: false, error: 'Failed to generate entries' },
       { status: 500 }

@@ -1,5 +1,6 @@
 ﻿import { NextResponse } from 'next/server';
 import { buildAuthUrl } from '@/lib/outlook-graph';
+import { logRouteError } from '@/lib/route-error';
 
 function getRedirectUri(origin: string): string {
   const configuredRedirectUri = process.env.OUTLOOK_REDIRECT_URI?.trim();
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
     );
     return NextResponse.redirect(authUrl);
   } catch (error) {
-    console.error('Error starting Outlook auth:', error);
+    logRouteError('outlook.auth.start', error);
     const msg = error instanceof Error ? error.message : 'Failed to start sign-in';
     return NextResponse.json({ error: msg }, { status: 500 });
   }

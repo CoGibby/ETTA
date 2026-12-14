@@ -1,6 +1,8 @@
 ﻿import { NextResponse } from 'next/server';
 import { getJiraCredentials, pushWorklogs, validateJiraIssue, fetchTempoWorklogs, WorklogInput } from '@/lib/jira';
 import { getEntry, updateEntry, upsertCalendarJiraMapping } from '@/lib/db';
+import { matchDedupedWorklogsToGroups } from '@/lib/push-groups';
+import { logRouteError } from '@/lib/route-error';
 
 let isPushInProgress = false;
 
@@ -239,23 +241,9 @@ export async function POST(request: Request) {
     // Tempo-reconcile the entry-group pushes so splits against existing allocation
     // only log the remaining difference.
     const dedup = await dedupWorklogsAgainstTempo(creds, worklogs.map((item) => item.worklog));
-    const worklogsByIdentity = new Map(worklogs.map((item) => [item.worklog.issueKey.toUpperCase() + '|' + (item.worklog.startedDate || '').substring(0, 10), item]));
-
-    const finalGroups: { entryIds: number[]; worklog: WorklogInput }[] = [];
-    for (const item of dedup.toPush) {
-      const identity = item.issueKey.toUpperCase() + '|' + (item.startedDate || '').substring(0, 10);
-      const original = worklogsByIdentity.get(identity);
-      if (original) {
-        finalGroups.push({ entryIds: original.entryIds, worklog: item });
-      }
-    }
-    for (const sk of dedup.skipped) {
-      const identity = sk.issueKey.toUpperCase() + '|' + sk.date.substring(0, 10);
-      const original = worklogsByIdentity.get(identity);
-      if (original && original.entryIds.length > 0) {
-        skipped.push({ entryId: original.entryIds[0], reason: 'All time already allocated (Tempo)' });
-      }
-    }
+    const matched = matchDedupedWorklogsToGroups(dedup.toPush, dedup.skipped, worklogs);
+    const finalGroups = matched.finalGroups;
+    for (const skippedEntry of matched.skippedEntries) skipped.push(skippedEntry);
 
     if (finalGroups.length === 0) {
       return NextResponse.json({
@@ -294,7 +282,10 @@ export async function POST(request: Request) {
         }
         successfulCount++;
       } else {
-        failedEntries.push({ entryId: groupEntryIds[0], error: resultItem.result.error || 'Unknown error' });
+        const failureError = resultItem.result.error || 'Unknown error';
+        for (const entryId of groupEntryIds) {
+          failedEntries.push({ entryId, error: failureError });
+        }
       }
     });
 
@@ -317,7 +308,7 @@ export async function POST(request: Request) {
       error,
     });
   } catch (error) {
-    console.error('Error pushing to Jira:', error);
+    logRouteError('jira.push', error);
     return NextResponse.json(
       { success: false, error: 'Failed to push to Jira' },
       { status: 500 }
