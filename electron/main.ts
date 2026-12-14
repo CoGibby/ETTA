@@ -120,6 +120,7 @@ async function startPackagedServer(): Promise<string> {
 
   serverProcess.stdout?.on("data", appendServerLog);
   serverProcess.stderr?.on("data", appendServerLog);
+  appendServerLog(`\nETTA server starting: dataDir=${dataDirectory}\n`);
   serverProcess.once("exit", (code, signal) => {
     appendServerLog(`\nServer exited with code=${String(code)} signal=${String(signal)}\n`);
     serverProcess = null;
@@ -127,6 +128,17 @@ async function startPackagedServer(): Promise<string> {
 
   const origin = `http://127.0.0.1:${port}`;
   await waitForServer(origin);
+  try {
+    const probe = await fetch(origin, { redirect: "manual" });
+    if (!probe.ok) {
+      const body = await probe.text().catch(() => "");
+      appendServerLog(
+        `\nServer health probe failed: status=${probe.status} body=${body.slice(0, 2000)}\n`
+      );
+    }
+  } catch (error) {
+    appendServerLog(`\nServer health probe could not run: ${String(error)}\n`);
+  }
   return origin;
 }
 

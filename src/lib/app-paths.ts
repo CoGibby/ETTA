@@ -10,7 +10,8 @@ export function getAppName(): string {
 export function getDataDir(): string {
   const configuredPath =
     process.env.TIMEKEEPER_DATA_DIR?.trim() ||
-    process.env.ELECTRON_USER_DATA?.trim();
+    process.env.ELECTRON_USER_DATA?.trim() ||
+    process.env.ETTA_DATA_DIR?.trim();
 
   if (configuredPath) {
     return path.resolve(configuredPath);
