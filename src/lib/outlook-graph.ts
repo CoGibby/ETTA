@@ -2,6 +2,7 @@ import fs from 'fs';
 import { getDataFilePath } from './app-paths';
 import crypto from 'crypto';
 import { getSetting } from '@/lib/db';
+import { eventDurationMinutes, includeCalendarEvent } from './calendar-filter';
 
 // ---------- Config ----------
 
@@ -44,11 +45,11 @@ function getScopes(): string[] {
 }
 
 function getCachePath(): string {
-  return getDataFilePath('msal_cache.json');
+  return process.env.MSAL_CACHE_PATH?.trim() || getDataFilePath('msal_cache.json');
 }
 
 function getDeviceFlowPath(): string {
-  return getDataFilePath('outlook_device_flow.json');
+  return process.env.MSAL_FLOW_PATH?.trim() || getDataFilePath('outlook_device_flow.json');
 }
 
 // ---------- Token cache ----------
@@ -513,57 +514,6 @@ export async function fetchSentEmails(
   return items;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function includeCalendarEvent(event: any, includeTentative: boolean): boolean {
-  if (event.isCancelled) return false;
-  if (event.isAllDay) return false;
-  if (String(event.showAs || '').toLowerCase() === 'free') return false;
-
-  const categories = (event.categories || []).map((category: string) => String(category).toLowerCase());
-
-  // Skip generic placeholders and explicitly personal events.
-  const subject = (event.subject || '').trim().toLowerCase();
-  if (
-    subject === 'busy' ||
-    subject === 'free' ||
-    subject === 'tentative' ||
-    subject === 'out of office' ||
-    subject === 'oof' ||
-    subject === 'unavailable' ||
-    subject === 'blocked' ||
-    subject === 'do not schedule'
-  ) {
-    return false;
-  }
-
-  if (categories.some((category: string) => category.includes('personal') || category.includes('non-work'))) {
-    return false;
-  }
-
-  // ETTA imports meetings and emails, not individual focus blocks. Keep
-  // attendee-less appointments only when they explicitly reference a Jira issue.
-  const hasAttendees = Array.isArray(event.attendees) && event.attendees.length > 0;
-  const hasOnlineMeeting = !!event.onlineMeeting;
-  const text = `${event.subject || ''} ${event.body?.content || ''}`;
-  const hasJiraReference = /\b[A-Z]+-\d+\b/i.test(text);
-  if (!hasAttendees && !hasOnlineMeeting && !hasJiraReference) {
-    return false;
-  }
-
-  const response = event.responseStatus?.response || '';
-  if (event.isOrganizer) return true;
-  if (response === 'accepted' || response === 'organizer') return true;
-  // An invitation without a response is not a decline: sync it so the user
-  // still sees (and can correct) meetings they have not accepted yet.
-  if (response === 'notResponded' || response === '') return true;
-  if (includeTentative) {
-    // Graph never emits a bare "tentative" response: it uses
-    // "tentativelyAccepted".
-    if (response === 'tentative' || response === 'tentativelyAccepted') return true;
-  }
-  return false;
-}
-
 export async function fetchCalendarEvents(
   startDate: string,
   endDate: string,
@@ -604,14 +554,7 @@ export async function fetchCalendarEvents(
     if (dateOnly < startDate || dateOnly > endDate) continue;
 
     const endRaw = graphEventDateTimeToLocal(event.end?.dateTime || '', event.end?.timeZone);
-    let durationMinutes = 60;
-    if (startRaw && endRaw) {
-      try {
-        const startDt = new Date(startRaw.replace('Z', '+00:00'));
-        const endDt = new Date(endRaw.replace('Z', '+00:00'));
-        durationMinutes = Math.max(1, Math.round((endDt.getTime() - startDt.getTime()) / 60000));
-      } catch { /* default 60 */ }
-    }
+    const durationMinutes = eventDurationMinutes(event, startRaw, endRaw);
 
     const bodyObj = event.body || {};
     let bodyContent = bodyObj.content || '';
