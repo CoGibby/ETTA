@@ -58,6 +58,7 @@ interface Props {
   meetingsHours: number;
   tempoHours?: number;
   historySuggestions?: { key: string; name: string; score: number }[];
+  tempoNotice?: string;
   setTotalHours: (n: number) => void;
   unassigned: { id: number; key: string; name: string }[];
   onAddToActive: (key: string, name: string) => void;
@@ -72,6 +73,7 @@ interface Props {
 export function AllocationCard({
   rows, setRows, totalHours, meetingsHours, tempoHours, setTotalHours,
   historySuggestions,
+  tempoNotice,
   unassigned, onAddToActive, onRemoveFromActive, onDeleteUnassigned, onAddProject,
   selectedDateKey, estimates,
   onPushed,
@@ -428,6 +430,12 @@ export function AllocationCard({
           <button className="btn btn-secondary btn-sm" style={{ textTransform: 'none', letterSpacing: 0, flexShrink: 0 }} onClick={applyFill}>
             {rows.length === 0 ? `Fill to ${fmtHrsMin(workTime)}` : 'Re-suggest split'}
           </button>
+        </div>
+      )}
+
+      {workTime > 0 && tempoNotice && (
+        <div className="text-muted" style={{ fontSize: 12, color: '#9a6700', padding: '0 0 10px' }}>
+          Recent-work suggestions need a working Jira connection ({tempoNotice}). Reconnect Jira in Settings.
         </div>
       )}
 

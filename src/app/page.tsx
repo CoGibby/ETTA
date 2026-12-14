@@ -128,6 +128,7 @@ export default function ReviewPage() {
   const hasLoadedOnceRef = useRef(false);
   const [estimates, setEstimates] = useState<Record<string, { remaining: number; hasEstimate: boolean; issueType: string; isOpen: boolean; statusName: string; name: string }>>({});
   const [historySuggestions, setHistorySuggestions] = useState<HistorySuggestion[]>([]);
+  const [tempoNotice, setTempoNotice] = useState('');
   const statsRequestRef = useRef(0);
   const estimatesRef = useRef(estimates);
   useEffect(() => { estimatesRef.current = estimates; }, [estimates]);
@@ -294,6 +295,7 @@ export default function ReviewPage() {
       } catch (e) {
         console.log('Tempo not available:', e instanceof Error ? e.message : 'unknown');
       }
+      setTempoNotice(weekTempoResult.success ? '' : (weekTempoResult.error || 'Could not reach Jira.'));
       if (requestId !== statsRequestRef.current) return;
 
       let calendarMappings: CalendarJiraMapping[] = [];
@@ -518,6 +520,22 @@ export default function ReviewPage() {
           setRows(seededRows);
           seeded = true;
         }
+      }
+
+      if (!hasSavedRows && !seeded && weekBreakdown.length > 0) {
+        // This week's captured work is the most recent activity available even
+        // when Tempo history or favorites are unavailable.
+        const top = weekBreakdown.slice(0, 3);
+        const percentages = proportionalPercents(top.map((item) => item.minutes || 1));
+        const seededRows = top.map((item, index) => ({
+          key: item.key,
+          name: item.name || item.key,
+          pct: percentages[index],
+          locked: false,
+        }));
+        rowsRef.current = seededRows;
+        setRows(seededRows);
+        seeded = true;
       }
 
       if (!hasSavedRows && !seeded && favoritesRef.current.length > 0) {
@@ -761,6 +779,7 @@ export default function ReviewPage() {
         meetingsHours={meetingsHours}
         tempoHours={tempoHours}
         historySuggestions={historySuggestions}
+        tempoNotice={tempoNotice}
         setTotalHours={setTotalHours}
         unassigned={unassigned}
         onAddToActive={onAddToActive}
@@ -880,4 +899,3 @@ export default function ReviewPage() {
     </div>
   );
 }
-
